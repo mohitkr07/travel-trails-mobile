@@ -1,8 +1,13 @@
+import { Colors, Radius, Spacing } from "@/constants/Theme";
+import { Typography } from "@/constants/typography";
 import { useAppDispatch, useAppSelector } from "@/hooks/hooks";
 import { verifyOtpViaEmail, verifyOtpViaPhone } from "@/networking/auth";
-import { setChipMsg } from "@/redux/slices/appSlice";
-import { loginSuccess } from "@/redux/slices/authSlice";
-import { OTPPayload } from "@/types/constantsTypes";
+import { requestOtpViaEmail, requestOtpViaPhone } from "@/networking/auth";
+import { setBottomSheetIndex, setChipMsg } from "@/redux/slices/appSlice";
+import {
+  loginSuccess,
+  setIsOnboardingComplete,
+} from "@/redux/slices/authSlice";
 import { TColors } from "@/types/theme";
 import { saveTokens } from "@/utils/tokenStorage";
 import {
@@ -10,126 +15,242 @@ import {
   TouchableWithoutFeedback,
 } from "@gorhom/bottom-sheet";
 import { useTheme } from "@react-navigation/native";
-import { useRouter } from "expo-router";
-import React, { useEffect, useRef, useState } from "react";
+import { LinearGradient } from "expo-linear-gradient";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
+  Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
-  View
+  View,
 } from "react-native";
-import PrimaryButton from "../ui/PrimaryButton";
+import API from "@/networking/axios";
 
-const OTP_LENGTH = 5;
+const OTP_LENGTH = 6;
+const RESEND_COOLDOWN = 30;
 
 type OTPVerifyProps = {
   closeBottomSheet: () => void;
 };
 
-
-
 const OTPVerify = ({ closeBottomSheet }: OTPVerifyProps) => {
-  const router = useRouter();
   const dispatch = useAppDispatch();
   const { colors } = useTheme();
-  const styles = getStyles(colors as TColors);
+  const c = colors as TColors;
   const [otp, setOtp] = useState(Array(OTP_LENGTH).fill(""));
   const inputRefs = useRef<(TextInput | null)[]>([]);
   const { bottomSheetIndex, loginMethod } = useAppSelector(
-    (state) => state.app
+    (state) => state.app,
   );
-  const { mobile, email, verifyOtpLoading } = useAppSelector((state) => state.auth);
+  const {
+    mobile,
+    email,
+    countryCode: _cc,
+    verifyOtpLoading,
+  } = useAppSelector((state) => state.auth);
+  const countryCode = _cc || "91";
 
-  const handleChange = (text: string, index: number) => {
-    const newOtp = [...otp];
-    newOtp[index] = text;
-    setOtp(newOtp);
-    if (text && index < OTP_LENGTH - 1) {
-      inputRefs.current[index + 1]?.focus();
+  const [resendTimer, setResendTimer] = useState(RESEND_COOLDOWN);
+  const [isResending, setIsResending] = useState(false);
+  const isLoading = verifyOtpLoading === "loading";
+
+  useEffect(() => {
+    if (resendTimer <= 0) return;
+    const interval = setInterval(() => {
+      setResendTimer((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [resendTimer]);
+
+  useEffect(() => {
+    if (bottomSheetIndex !== -1) {
+      setResendTimer(RESEND_COOLDOWN);
+      const timeout = setTimeout(() => {
+        inputRefs.current[0]?.focus();
+      }, 300);
+      return () => clearTimeout(timeout);
+    } else {
+      setOtp(Array(OTP_LENGTH).fill(""));
+      setResendTimer(RESEND_COOLDOWN);
     }
-  };
+  }, [bottomSheetIndex]);
 
-  const setFocusedIndex = (index: number) => {
-    inputRefs.current[index]?.focus();
-  };
+  const isOtpComplete = otp.every((d) => d !== "");
 
-  const handleKeyPress = (e: any, index: number) => {
-    const currentValue = otp[index];
-    if (!currentValue && e.nativeEvent.key === "Backspace" && index > 0) {
-      console.log("currentValue", currentValue);
+  const handleChange = useCallback(
+    (text: string, index: number) => {
+      if (text.length === OTP_LENGTH) {
+        const digits = text.split("").slice(0, OTP_LENGTH);
+        setOtp(digits);
+        inputRefs.current[OTP_LENGTH - 1]?.focus();
+        return;
+      }
 
-      inputRefs.current[index - 1]?.focus();
-    }
-  };
+      if (text.length > 1) {
+        const newOtp = [...otp];
+        const chars = text.split("");
+        for (let i = 0; i < chars.length && index + i < OTP_LENGTH; i++) {
+          newOtp[index + i] = chars[i];
+        }
+        setOtp(newOtp);
+        const nextIdx = Math.min(index + chars.length, OTP_LENGTH - 1);
+        inputRefs.current[nextIdx]?.focus();
+        return;
+      }
+
+      const newOtp = [...otp];
+      newOtp[index] = text;
+      setOtp(newOtp);
+      if (text && index < OTP_LENGTH - 1) {
+        inputRefs.current[index + 1]?.focus();
+      }
+    },
+    [otp],
+  );
+
+  const handleKeyPress = useCallback(
+    (e: any, index: number) => {
+      if (!otp[index] && e.nativeEvent.key === "Backspace" && index > 0) {
+        inputRefs.current[index - 1]?.focus();
+      }
+    },
+    [otp],
+  );
 
   const handleEditContact = () => {
     closeBottomSheet();
   };
 
-  useEffect(() => {
-    if (bottomSheetIndex !== -1) {
-      const timeout = setTimeout(() => {
-        inputRefs.current[0]?.focus();
-      }, 300);
-
-      return () => clearTimeout(timeout);
-    } else {
+  const handleResend = useCallback(async () => {
+    if (resendTimer > 0 || isResending) return;
+    setIsResending(true);
+    try {
+      if (loginMethod === "phone") {
+        await dispatch(
+          requestOtpViaPhone({ phone: mobile, countryCode }),
+        ).unwrap();
+      } else {
+        await dispatch(requestOtpViaEmail(email)).unwrap();
+      }
+      setResendTimer(RESEND_COOLDOWN);
       setOtp(Array(OTP_LENGTH).fill(""));
+      inputRefs.current[0]?.focus();
+      dispatch(setChipMsg("OTP resent"));
+    } catch {
+      dispatch(setChipMsg("Failed to resend OTP"));
+    } finally {
+      setIsResending(false);
     }
-  }, [bottomSheetIndex]);
+  }, [
+    resendTimer,
+    isResending,
+    loginMethod,
+    mobile,
+    email,
+    countryCode,
+    dispatch,
+  ]);
 
-  const handleOTPVerify = (): void => {
+  /**
+   * Verify OTP → save tokens → check profile for onboarding state
+   * Backend returns: { message, accessToken, refreshToken }
+   */
+  const handleOTPVerify = useCallback(async () => {
     const enteredOTP = otp.join("");
-    console.log("OTP Verified:", enteredOTP);
+    if (enteredOTP.length !== OTP_LENGTH) return;
 
-    let action: any;
-    let payload: OTPPayload;
+    try {
+      let res: any;
 
-    if (loginMethod === "phone") {
-      payload = { phone: mobile, otp: enteredOTP };
-      action = verifyOtpViaPhone(payload);
-    } else {
-      payload = { email, otp: enteredOTP };
-      action = verifyOtpViaEmail(payload);
+      if (loginMethod === "phone") {
+        res = await dispatch(
+          verifyOtpViaPhone({
+            phone: mobile,
+            otp: enteredOTP,
+            countryCode,
+          }),
+        ).unwrap();
+      } else {
+        res = await dispatch(
+          verifyOtpViaEmail({ email, otp: enteredOTP }),
+        ).unwrap();
+      }
+
+      // Backend returns tokens directly in response body for mobile
+      const accessToken = res.accessToken || res.token?.accessToken;
+      const refreshToken = res.refreshToken || res.token?.refreshToken;
+
+      if (!accessToken || !refreshToken) {
+        dispatch(setChipMsg("Authentication failed. Try again."));
+        return;
+      }
+
+      // Save tokens to SecureStore
+      await saveTokens(accessToken, refreshToken);
+      dispatch(loginSuccess({ accessToken, refreshToken }));
+
+      // Check if user is already onboarded by fetching profile
+      try {
+        const profileRes = await API.get("/profile", {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        const isOnboarded = !!profileRes.data?.onboardedAt;
+        dispatch(setIsOnboardingComplete(isOnboarded));
+      } catch {
+        dispatch(setIsOnboardingComplete(false));
+      }
+
+      closeBottomSheet();
+      dispatch(setChipMsg("Welcome! 🎉"));
+    } catch (error: any) {
+      const msg =
+        typeof error === "string" ? error : "Invalid OTP. Please try again.";
+      dispatch(setChipMsg(msg));
+      setOtp(Array(OTP_LENGTH).fill(""));
+      setTimeout(() => inputRefs.current[0]?.focus(), 100);
     }
+  }, [
+    otp,
+    loginMethod,
+    mobile,
+    email,
+    countryCode,
+    dispatch,
+    closeBottomSheet,
+  ]);
 
-    dispatch(action)
-      .unwrap()
-      .then(async (res: any) => {
-        console.log("OTP verification successful");
-        const { accessToken, refreshToken } = res.token;
-        closeBottomSheet();
-        await saveTokens(
-          accessToken,
-          refreshToken
-        );
-        dispatch(loginSuccess({accessToken, refreshToken}));
-        dispatch(setChipMsg("Verified"));
-        router.push("/(onboard)/profileForm");
-      })
-      .catch((error: unknown) => {
-        dispatch(setChipMsg("Invalid OTP"));
-        console.error("OTP verification failed:", error);
-      });
-  };
+  const contactDisplay =
+    loginMethod === "phone" ? `+${countryCode} ${mobile}` : email;
 
   return (
     <TouchableWithoutFeedback accessible={false}>
-      <KeyboardAvoidingView>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
         <View style={styles.container}>
-          <Text style={styles.title}>You&apos;re Almost There!</Text>
+          {/* ── Title ── */}
+          <Text style={[styles.title, { color: c.text }]}>
+            Verify your {loginMethod === "phone" ? "number" : "email"}
+          </Text>
+          <Text style={[styles.subtitle, { color: c.textSecondary }]}>
+            We sent a 6-digit code to
+          </Text>
 
-          <View style={styles.phoneContainer}>
-            <Text style={styles.otpText}>Enter OTP</Text>
-            <TouchableOpacity activeOpacity={0.5} onPress={handleEditContact}>
-              <Text style={styles.phone}>
-                {loginMethod === "phone" ? `+91 ${mobile}` : email}
-              </Text>
-            </TouchableOpacity>
-          </View>
+          {/* ── Contact display ── */}
+          <Pressable onPress={handleEditContact} style={styles.contactRow}>
+            <Text style={[styles.contactText, { color: c.text }]}>
+              {contactDisplay}
+            </Text>
+            <Text style={[styles.editLink, { color: Colors.primary }]}>
+              Edit
+            </Text>
+          </Pressable>
 
+          {/* ── OTP Boxes ── */}
           <View style={styles.otpBoxContainer}>
             {Array.from({ length: OTP_LENGTH }).map((_, index) => (
               <BottomSheetTextInput
@@ -137,28 +258,83 @@ const OTPVerify = ({ closeBottomSheet }: OTPVerifyProps) => {
                 ref={(ref) => {
                   inputRefs.current[index] = ref;
                 }}
-                style={styles.otpBox}
+                style={[
+                  styles.otpBox,
+                  {
+                    borderColor: otp[index] ? Colors.primary : c.border,
+                    backgroundColor: otp[index]
+                      ? `${Colors.primary}10`
+                      : c.inputBackground,
+                  },
+                ]}
                 keyboardType="numeric"
-                maxLength={1}
+                maxLength={index === 0 ? OTP_LENGTH : 1}
                 value={otp[index]}
                 onChangeText={(text) => handleChange(text, index)}
-                onFocus={() => setFocusedIndex(index)}
                 onKeyPress={(e) => handleKeyPress(e, index)}
                 returnKeyType={index === OTP_LENGTH - 1 ? "done" : "next"}
-                blurOnSubmit={index === OTP_LENGTH - 1}
+                blurOnSubmit={false}
                 autoFocus={index === 0 && bottomSheetIndex !== -1}
                 selectTextOnFocus={true}
+                textContentType="oneTimeCode"
               />
             ))}
           </View>
 
-          <PrimaryButton
-            label="Verify OTP"
+          {/* ── Resend row ── */}
+          <View style={styles.resendRow}>
+            {resendTimer > 0 ? (
+              <Text style={[styles.resendTimer, { color: c.textTertiary }]}>
+                Resend in {resendTimer}s
+              </Text>
+            ) : (
+              <Pressable onPress={handleResend} disabled={isResending}>
+                {isResending ? (
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                ) : (
+                  <Text style={[styles.resendLink, { color: Colors.primary }]}>
+                    Resend OTP
+                  </Text>
+                )}
+              </Pressable>
+            )}
+          </View>
+
+          {/* ── Verify Button ── */}
+          <Pressable
             onPress={handleOTPVerify}
-            style={{ marginTop: 20 }}
-            // disabled={false}
-            loading={verifyOtpLoading}
-          />
+            disabled={!isOtpComplete || isLoading}
+            style={({ pressed }) => [
+              styles.verifyButton,
+              pressed && isOtpComplete && { transform: [{ scale: 0.98 }] },
+            ]}
+          >
+            <LinearGradient
+              colors={
+                isOtpComplete && !isLoading
+                  ? [Colors.primary, Colors.primaryLight]
+                  : [c.backgroundDisabled, c.backgroundDisabled]
+              }
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.verifyGradient}
+            >
+              {isLoading ? (
+                <ActivityIndicator size="small" color={Colors.white} />
+              ) : (
+                <Text
+                  style={[
+                    styles.verifyText,
+                    {
+                      color: isOtpComplete ? Colors.white : c.textDisabled,
+                    },
+                  ]}
+                >
+                  Verify & Continue
+                </Text>
+              )}
+            </LinearGradient>
+          </Pressable>
         </View>
       </KeyboardAvoidingView>
     </TouchableWithoutFeedback>
@@ -167,56 +343,73 @@ const OTPVerify = ({ closeBottomSheet }: OTPVerifyProps) => {
 
 export default OTPVerify;
 
-const getStyles = (colors: TColors) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-      width: "100%",
-      paddingHorizontal: 25,
-      paddingBottom: 40,
-    },
-    title: {
-      fontSize: 18,
-      fontWeight: "bold",
-      color: colors.text,
-      textAlign: "center",
-      marginBottom: 16,
-    },
-    phoneContainer: {
-      width: "100%",
-      flexDirection: "row",
-      justifyContent: "space-between",
-      marginTop: 14,
-    },
-    otpText: {
-      fontSize: 14,
-      color: colors.textLight1,
-    },
-    phone: {
-      fontSize: 14,
-      color: colors.text,
-      fontWeight: 500,
-      textDecorationLine: "underline",
-    },
-    otpBoxContainer: {
-      flexDirection: "row",
-      marginTop: 10,
-      gap: 8,
-      justifyContent: "space-between",
-      marginBottom: 15,
-    },
-    otpBox: {
-      // width: 50,
-      flex: 1,
-      maxWidth: 60,
-      height: 50,
-      borderWidth: 1,
-      borderColor: colors.textLight1,
-      borderRadius: 14,
-      textAlign: "center",
-      fontSize: 24,
-      color: colors.text,
-    },
-  });
+const styles = StyleSheet.create({
+  container: {
+    width: "100%",
+    paddingHorizontal: 24,
+    paddingBottom: 40,
+    paddingTop: 8,
+    alignItems: "center",
+  },
+  title: {
+    ...Typography.h3,
+    marginBottom: 4,
+  },
+  subtitle: {
+    ...Typography.body,
+    marginBottom: 8,
+  },
+  contactRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 24,
+  },
+  contactText: {
+    ...Typography.bodyMedium,
+  },
+  editLink: {
+    ...Typography.captionMedium,
+    textDecorationLine: "underline",
+  },
+  otpBoxContainer: {
+    flexDirection: "row",
+    gap: 10,
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  otpBox: {
+    width: 48,
+    height: 52,
+    borderWidth: 1.5,
+    borderRadius: Radius.md,
+    textAlign: "center",
+    fontSize: 22,
+    fontWeight: "600",
+  },
+  resendRow: {
+    width: "100%",
+    alignItems: "flex-end",
+    marginBottom: 20,
+  },
+  resendTimer: {
+    ...Typography.caption,
+  },
+  resendLink: {
+    ...Typography.captionMedium,
+  },
+  verifyButton: {
+    width: "100%",
+    borderRadius: Radius.lg,
+    overflow: "hidden",
+  },
+  verifyGradient: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 16,
+  },
+  verifyText: {
+    ...Typography.button,
+    fontSize: 16,
+  },
+});

@@ -15,7 +15,6 @@ type OTPPayload =
   | { email: string; otp: string };
 
 type TAppSliceState = {
-  
   bottomSheetContent?: TBottomSheetContent | null;
   bottomSheetIndex: number;
   loginMethod: "phone" | "email";
@@ -39,6 +38,7 @@ type TAPI_STATUS = {
 
 type TAUTH_STATUS = TAPI_STATUS[keyof TAPI_STATUS];
 
+// ─── Auth State (synced with backend JWT flow) ───
 type AuthState = {
   isAuthenticated: boolean;
   isOnboardingComplete: boolean;
@@ -46,27 +46,62 @@ type AuthState = {
   refreshToken?: string | null;
   mobile: string;
   email: string;
+  countryCode: string;
   requestOtpLoading?: TAUTH_STATUS;
   verifyOtpLoading?: TAUTH_STATUS;
   refreshTokenLoading?: TAUTH_STATUS;
 };
 
-type profileState = {
-  user: {
-    id: string;
-    email: string;
-    phone?: string;
-    name?: string;
-    profilePic?: string;
-  } | null;
-  onboardingDetails: {
-    name: string;
-    dob: string;
-    gender: string;
-  };
+// ─── User Profile (matches GET /profile response) ───
+type UserProfile = {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  phoneCountryCode: string | null;
+  avatarUrl: string | null;
+  role: "CUSTOMER" | "OPERATOR" | "ADMIN";
+  homeCity: string | null;
+  country: string | null;
+  dob: string | null;
+  gender: string | null;
+  preferredTravel: string | null;
+  tripTypes: string[] | null;
+  budgetLevel: string | null;
+  emergencyContact: { name?: string; phone?: string } | null;
+  isEmailVerified: boolean;
+  isPhoneVerified: boolean;
+  onboardedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+// ─── Profile Slice State ───
+type ProfileState = {
+  user: UserProfile | null;
   profileLoading: TAUTH_STATUS;
   onboardLoading: TAUTH_STATUS;
-}
+};
+
+// ─── Onboarding DTOs (matches backend) ───
+type CustomerOnboardDto = {
+  name: string;
+  email?: string;
+  phone?: string;
+  phoneCountryCode?: string;
+  country?: string;
+  homeCity?: string;
+  preferredTravel?: string;
+  tripTypes?: string[];
+  budgetLevel?: string;
+  emergencyContact?: { name?: string; phone?: string };
+};
+
+type ProfileOnboardDto = {
+  name: string;
+  dob?: string;
+  gender?: string;
+};
 
 export type {
   ChipOption,
@@ -77,5 +112,8 @@ export type {
   TAPI_STATUS,
   TAUTH_STATUS,
   AuthState,
-  profileState
+  ProfileState,
+  UserProfile,
+  CustomerOnboardDto,
+  ProfileOnboardDto,
 };

@@ -1,217 +1,219 @@
-import CloudUpload from "@/assets/svgs/CloudUpload";
 import CustomHeader from "@/components/ui/CustomHeader";
 import PrimaryButton from "@/components/ui/PrimaryButton";
+import { Colors, Radius, Shadows, Spacing } from "@/constants/Theme";
+import { Typography } from "@/constants/typography";
+import { useAppDispatch, useAppSelector } from "@/hooks/hooks";
+import { setIsOnboardingComplete } from "@/redux/slices/authSlice";
+import { setChipMsg } from "@/redux/slices/appSlice";
 import { TColors } from "@/types/theme";
-import { responsiveWidth } from "@/utils/responsive";
+import Feather from "@react-native-vector-icons/feather";
 import { useTheme } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
-import { useRouter } from "expo-router";
-import React, { useEffect, useRef } from "react";
-import {
-  Animated,
-  Image,
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  TouchableWithoutFeedback,
-  View,
-} from "react-native";
+import React, { useState } from "react";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeInUp,
+} from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-
-const AnimatedEmoji = () => {
-  const animation = useRef(new Animated.Value(0)).current;
-  const { colors } = useTheme() as unknown as { colors: TColors };
-
-  useEffect(() => {
-    Animated.sequence([
-      Animated.timing(animation, {
-        toValue: 1,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-      Animated.timing(animation, {
-        toValue: -1,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-      Animated.timing(animation, {
-        toValue: 0,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-      Animated.timing(animation, {
-        toValue: -1,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-      Animated.timing(animation, {
-        toValue: 0,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  });
-
-  const rotate = animation.interpolate({
-    inputRange: [-1, 0, 1],
-    outputRange: ['-15deg', '0deg', '15deg'],
-  });
-
-  return (
-    <Animated.Text
-      style={{
-        fontSize: 20,
-        fontWeight: "600",
-        color: colors.text,
-        textAlign: "center",
-        marginBottom: 8,
-        letterSpacing: 0.5,
-        transform: [{ rotate }],
-      }}
-    >
-      👋
-    </Animated.Text>
-  );
-};
-
-
-
 const ProfilePic: React.FC = () => {
-  const { colors } = useTheme() as unknown as { colors: TColors };
-  const styles = getStyles(colors as TColors);
-  const router = useRouter()
-  const [image, setImage] = React.useState<string | null>(null);
+  const { colors } = useTheme();
+  const c = colors as TColors;
+  const dispatch = useAppDispatch();
+  const { user } = useAppSelector((state) => state.profile);
+  const [image, setImage] = useState<string | null>(null);
+
+  const displayName = user?.name || "Traveler";
 
   const pickImage = async () => {
-    let result = await ImagePicker.launchImageLibraryAsync({
+    const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       allowsEditing: true,
-      aspect: [4, 4],
-      quality: 1,
+      aspect: [1, 1],
+      quality: 0.8,
     });
 
     if (!result.canceled) {
       setImage(result.assets[0].uri);
-      console.log("Image selected:", result.assets[0].uri);
-    } else {
-      console.log("Image selection cancelled");
     }
   };
 
+  const handleFinish = () => {
+    // TODO: Upload avatar if selected via updateAvatarAsync
+    dispatch(setIsOnboardingComplete(true));
+    dispatch(setChipMsg("You're all set! 🎉"));
+  };
+
   return (
-    <SafeAreaView style={styles.container}>
-      <CustomHeader title="" />
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-          <View style={styles.innerContainer}>
-            <View style={styles.titleSection}>
-              <Text style={styles.welcomeText}>Welcome Mohit</Text>
-            <AnimatedEmoji />
+    <SafeAreaView style={[styles.container, { backgroundColor: c.background }]}>
+      <CustomHeader title="" step={{ current: 4, total: 4 }} />
+
+      <View style={styles.content}>
+        {/* ── Welcome Message ── */}
+        <Animated.View
+          entering={FadeInDown.delay(100).duration(500)}
+          style={styles.welcomeSection}
+        >
+          <Text style={styles.wave}>👋</Text>
+          <Text style={[styles.welcomeTitle, { color: c.text }]}>
+            Welcome, {displayName}!
+          </Text>
+          <Text style={[styles.welcomeSubtitle, { color: c.textSecondary }]}>
+            Add a profile picture so fellow travelers can recognize you
+          </Text>
+        </Animated.View>
+
+        {/* ── Avatar Upload ── */}
+        <Animated.View
+          entering={FadeIn.delay(300).duration(500)}
+          style={styles.avatarSection}
+        >
+          <Pressable
+            onPress={pickImage}
+            style={({ pressed }) => [
+              styles.avatarFrame,
+              {
+                borderColor: image ? Colors.primary : c.border,
+                backgroundColor: image ? "transparent" : c.inputBackground,
+              },
+              pressed && { transform: [{ scale: 0.96 }] },
+            ]}
+          >
+            {image ? (
+              <Image source={{ uri: image }} style={styles.avatarImage} />
+            ) : (
+              <View style={styles.avatarPlaceholder}>
+                <Feather name="camera" size={32} color={c.textTertiary} />
+              </View>
+            )}
+
+            {/* Edit badge */}
+            <View
+              style={[styles.editBadge, { backgroundColor: Colors.primary }]}
+            >
+              <Feather
+                name={image ? "edit-2" : "plus"}
+                size={14}
+                color={Colors.white}
+              />
             </View>
+          </Pressable>
 
-            <View style={styles.uploadSection}>
-              <TouchableOpacity
-                style={[styles.uploadFrame, image && { borderWidth: 0 }]}
-                activeOpacity={0.5}
-                onPress={pickImage}
-              >
-                {image ? (
-                  <Image
-                    source={{ uri: image }}
-                    resizeMode={"contain"}
-                    style={[
-                      StyleSheet.absoluteFillObject,
-                      { borderRadius: 100},
-                    ]}
-                  />
-                ) : (
-                  <CloudUpload height={40} width={40} />
-                )}
-              </TouchableOpacity>
+          <Text style={[styles.tapHint, { color: c.textTertiary }]}>
+            {image ? "Tap to change" : "Tap to upload"}
+          </Text>
+        </Animated.View>
 
-              <Text style={{ color: colors.textDisabled, marginTop: 15 }}>
-                {image ? 'Tap the profile picture to change it' : 'Upload a profile picture'}
-              </Text>
-            </View>
+        {/* ── Social Proof ── */}
+        <Animated.View
+          entering={FadeInUp.delay(500).duration(400)}
+          style={[styles.proofCard, { backgroundColor: c.inputBackground }]}
+        >
+          <Text style={styles.proofEmoji}>📸</Text>
+          <Text style={[styles.proofText, { color: c.textSecondary }]}>
+            Travelers with photos get{" "}
+            <Text style={{ color: c.text, fontWeight: "700" }}>
+              2.5x more connections
+            </Text>
+          </Text>
+        </Animated.View>
+      </View>
 
-            <View style={styles.attention}>
-              <Text style={styles.label}>
-                Travelers with profile pictures get{" "}
-                <Text style={{ color: colors.text, fontWeight: "bold" }}>
-                  2.5x more attention
-                </Text>
-              </Text>
-              <Text style={styles.label}>-- add yours!</Text>
-            </View>
-
-            <PrimaryButton
-              label="Next"
-              onPress={() => router.push("/preferredDestination")}
-              style={{ marginBottom: 15, marginTop: 10 }}
-            />
-          </View>
-        </TouchableWithoutFeedback>
-      </KeyboardAvoidingView>
+      {/* ── CTA ── */}
+      <Animated.View entering={FadeInUp.delay(600).duration(400)}>
+        <PrimaryButton
+          label={image ? "Let's Explore! 🚀" : "Skip for now"}
+          onPress={handleFinish}
+          variant={image ? "gradient" : "outline"}
+          style={{ marginBottom: Spacing.md }}
+        />
+      </Animated.View>
     </SafeAreaView>
   );
 };
 
-const getStyles = (colors: TColors) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: colors.background,
-      padding: 20,
-    },
-    innerContainer: { flex: 1, alignItems: "center", gap: 20 },
-    label: {
-      fontSize: 14,
-      color: colors.textLight0,
-      marginBottom: 6,
-    },
-    welcomeText: {
-      fontSize: 20,
-      fontWeight: 600,
-      color: colors.text,
-      textAlign: "center",
-      marginBottom: 8,
-      letterSpacing: 0.5,
-    },
-    titleSection: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: 18,
-      gap: 8,
-    },
-    uploadSection: {
-      flex: 1,
-      alignItems: "center",
-      marginBottom: 18,
-    },
-    uploadFrame: {
-      justifyContent: "center",
-      alignItems: "center",
-      height: responsiveWidth(40),
-      width: responsiveWidth(40),
-      borderRadius: 100,
-      borderColor: colors.textLight1,
-      backgroundColor: "#F5F5F5",
-      borderWidth: 1,
-      borderStyle: "dashed",
-    },
-    attention: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-    },
-  });
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    padding: Spacing.xl,
+  },
+  content: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing["3xl"],
+  },
+  welcomeSection: {
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  wave: {
+    fontSize: 40,
+    marginBottom: Spacing.xs,
+  },
+  welcomeTitle: {
+    ...Typography.h1,
+    textAlign: "center",
+  },
+  welcomeSubtitle: {
+    ...Typography.body,
+    textAlign: "center",
+    paddingHorizontal: Spacing.xl,
+  },
+  avatarSection: {
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  avatarFrame: {
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  avatarImage: {
+    width: "100%",
+    height: "100%",
+    borderRadius: 70,
+  },
+  avatarPlaceholder: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  editBadge: {
+    position: "absolute",
+    bottom: 4,
+    right: 4,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    ...Shadows.sm,
+  },
+  tapHint: {
+    ...Typography.caption,
+  },
+  proofCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.lg,
+    borderRadius: Radius.md,
+  },
+  proofEmoji: {
+    fontSize: 24,
+  },
+  proofText: {
+    ...Typography.body,
+    flex: 1,
+  },
+});
 
 export default ProfilePic;

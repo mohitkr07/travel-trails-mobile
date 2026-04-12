@@ -18,17 +18,24 @@ type TCustomTheme = {
   dark: boolean;
   colors: {
     primary: string;
+    primaryLight: string;
+    accent: string;
     background: string;
-    themeBackground: string;
+    surface: string;
     card: string;
     text: string;
+    textSecondary: string;
+    textTertiary: string;
     border: string;
     notification: string;
+    inputBackground: string;
+    // Legacy compat (used in existing screens)
     textLight0: string;
     textLight1: string;
     backgroundDisabled: string;
     linebreak: string;
     textDisabled: string;
+    themeBackground: string;
   };
   fonts: {
     regular: TFontStyle;
