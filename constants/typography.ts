@@ -15,6 +15,14 @@ const fontFamily = Platform.select({
 });
 
 export const Typography = {
+  display: {
+    fontFamily,
+    fontSize: 40,
+    lineHeight: 48,
+    fontWeight: "800",
+    letterSpacing: -0.8,
+  } as TextStyle,
+
   hero: {
     fontFamily,
     fontSize: 32,
@@ -102,6 +110,23 @@ export const Typography = {
     fontSize: 13,
     lineHeight: 18,
     fontWeight: "600",
+  } as TextStyle,
+
+  price: {
+    fontFamily,
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  } as TextStyle,
+
+  priceLarge: {
+    fontFamily,
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
+    letterSpacing: -0.3,
   } as TextStyle,
 } as const;
 

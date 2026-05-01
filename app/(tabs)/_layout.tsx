@@ -98,9 +98,9 @@ export default function TabLayout() {
       <Tabs.Screen
         name="bookings"
         options={{
-          title: "Bookings",
+          title: "Trips",
           tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="calendar" color={color} focused={focused} />
+            <TabIcon name="briefcase" color={color} focused={focused} />
           ),
         }}
       />

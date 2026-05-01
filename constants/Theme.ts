@@ -10,9 +10,18 @@ export const Colors = {
   accent: "#F97316", // warm orange for CTAs & highlights
   accentLight: "#FED7AA",
 
-  // Gradient endpoints
+  // Gradient endpoints (wider range for depth)
   gradientStart: "#0891B2",
-  gradientEnd: "#06B6D4",
+  gradientEnd: "#22D3EE",
+
+  // Extended palette (used by Badge, Button, section accents)
+  blue600: "#2563EB",
+  blue700: "#1D4ED8",
+  cyan600: "#0891B2",
+  amber500: "#F59E0B",
+  emerald500: "#10B981",
+  violet500: "#8B5CF6",
+  rose500: "#F43F5E",
 
   // Semantic
   success: "#10B981",
@@ -24,7 +33,7 @@ export const Colors = {
   info: "#3B82F6",
   infoLight: "#DBEAFE",
 
-  // Neutrals
+  // Neutrals — cool slate scale
   white: "#FFFFFF",
   slate50: "#F8FAFC",
   slate100: "#F1F5F9",
@@ -39,9 +48,22 @@ export const Colors = {
   slate950: "#020617",
   black: "#000000",
 
+  // Warm neutrals — travel-magazine feel
+  warmWhite: "#FFFBF5",
+  warmCream: "#FBF8F3",
+  warmSand: "#F5F0E8",
+  warmBorder: "#E8E0D4",
+
+  // Rich dark neutrals — premium dark mode
+  deepNavy: "#0C1220",
+  deepBlueGray: "#141E30",
+  deepSlate: "#1A2436",
+
   // Overlay
   overlay: "rgba(0, 0, 0, 0.5)",
   overlayLight: "rgba(0, 0, 0, 0.3)",
+  glass: "rgba(255, 255, 255, 0.08)",
+  glassDark: "rgba(0, 0, 0, 0.06)",
 } as const;
 
 // ─── Spacing Scale (multiples of 4) ────────────────────────
@@ -101,6 +123,16 @@ export const Shadows = {
   },
 } as const;
 
+// ─── Motion Timing ─────────────────────────────────────────
+export const Timing = {
+  fast: 150,
+  normal: 250,
+  slow: 400,
+  entrance: 350,
+  exit: 200,
+  staggerDelay: 60,
+} as const;
+
 // ─── Light Theme ───────────────────────────────────────────
 const MyLightTheme: TCustomTheme = {
   ...DefaultTheme,
@@ -109,23 +141,23 @@ const MyLightTheme: TCustomTheme = {
     primary: Colors.primary,
     primaryLight: Colors.primaryLight,
     accent: Colors.accent,
-    background: Colors.white,
-    surface: Colors.slate50,
-    card: Colors.white,
+    background: Colors.warmWhite,
+    surface: Colors.warmCream,
+    card: Colors.warmWhite,
     text: Colors.slate900,
     textSecondary: Colors.slate600,
     textTertiary: Colors.slate400,
-    border: Colors.slate200,
+    border: Colors.warmBorder,
     notification: Colors.error,
-    inputBackground: Colors.slate50,
+    inputBackground: Colors.warmCream,
 
     // Legacy compat
     textLight0: Colors.slate600,
     textLight1: Colors.slate400,
-    backgroundDisabled: Colors.slate100,
+    backgroundDisabled: Colors.warmSand,
     textDisabled: Colors.slate400,
-    linebreak: Colors.slate200,
-    themeBackground: Colors.slate50,
+    linebreak: Colors.warmBorder,
+    themeBackground: Colors.warmCream,
   },
 };
 
@@ -137,23 +169,23 @@ const MyDarkTheme: TCustomTheme = {
     primary: Colors.primary,
     primaryLight: Colors.primaryLight,
     accent: Colors.accent,
-    background: Colors.slate950,
-    surface: Colors.slate900,
-    card: Colors.slate900,
+    background: Colors.deepNavy,
+    surface: Colors.deepBlueGray,
+    card: Colors.deepBlueGray,
     text: Colors.white,
     textSecondary: Colors.slate300,
     textTertiary: Colors.slate500,
-    border: Colors.slate800,
+    border: Colors.deepSlate,
     notification: Colors.error,
-    inputBackground: Colors.slate800,
+    inputBackground: Colors.deepSlate,
 
     // Legacy compat
     textLight0: Colors.slate300,
     textLight1: Colors.slate400,
-    backgroundDisabled: Colors.slate800,
+    backgroundDisabled: Colors.deepSlate,
     textDisabled: Colors.slate500,
-    linebreak: Colors.slate800,
-    themeBackground: Colors.slate950,
+    linebreak: Colors.deepSlate,
+    themeBackground: Colors.deepNavy,
   },
 };
 

@@ -10,6 +10,7 @@ import {
 import { setCountryCode, setEmail, setMobile } from "@/redux/slices/authSlice";
 import { TColors } from "@/types/theme";
 import { isValidEmail } from "@/utils/validation";
+import { useHaptics } from "@/hooks/useHaptics";
 import { useTheme } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useState } from "react";
@@ -42,8 +43,10 @@ export default function Login() {
   const countryCode = _cc || "91";
   const [isFocused, setIsFocused] = useState(false);
   const isLoading = requestOtpLoading === "loading";
+  const haptics = useHaptics();
 
   const toggleLoginMethod = () => {
+    haptics.selection();
     dispatch(setLoginMethod(loginMethod === "phone" ? "email" : "phone"));
     dispatch(setEmail(""));
     dispatch(setMobile(""));
@@ -57,6 +60,7 @@ export default function Login() {
         await dispatch(
           requestOtpViaPhone({ phone: mobile, countryCode }),
         ).unwrap();
+        haptics.success();
         dispatch(setBottomSheetContentType("otpVerify"));
       } catch (error: any) {
         dispatch(
@@ -66,6 +70,7 @@ export default function Login() {
     } else if (loginMethod === "email" && isValidEmail(email)) {
       try {
         await dispatch(requestOtpViaEmail(email)).unwrap();
+        haptics.success();
         dispatch(setBottomSheetContentType("otpVerify"));
       } catch (error: any) {
         dispatch(

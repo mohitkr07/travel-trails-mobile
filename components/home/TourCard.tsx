@@ -136,6 +136,23 @@ export default function TourCard({
           )}
         </View>
 
+        {/* Booking mode indicator */}
+        {tour.tourType && (
+          <View style={styles.modeRow}>
+            <Feather
+              name={tour.tourType.toUpperCase() === "ON_DEMAND" ? "mail" : "zap"}
+              size={10}
+              color={tour.tourType.toUpperCase() === "ON_DEMAND" ? Colors.amber500 : Colors.success}
+            />
+            <AppText
+              variant="caption"
+              style={{ color: tour.tourType.toUpperCase() === "ON_DEMAND" ? Colors.amber500 : Colors.success, fontSize: 10 }}
+            >
+              {tour.tourType.toUpperCase() === "ON_DEMAND" ? "Enquire" : "Instant Book"}
+            </AppText>
+          </View>
+        )}
+
         {/* Operator */}
         {tour.operator && (
           <View style={styles.operatorRow}>
@@ -211,6 +228,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    marginTop: 2,
+  },
+  modeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
     marginTop: 2,
   },
   operatorRow: {

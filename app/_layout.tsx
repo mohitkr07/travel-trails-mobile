@@ -80,6 +80,18 @@ const RootStack = () => {
             options={{ animation: "slide_from_right" }}
           />
           <Stack.Screen
+            name="booking/create"
+            options={{ animation: "slide_from_bottom" }}
+          />
+          <Stack.Screen
+            name="booking/[id]/confirmation"
+            options={{ animation: "fade" }}
+          />
+          <Stack.Screen
+            name="booking/[id]/review"
+            options={{ animation: "slide_from_bottom" }}
+          />
+          <Stack.Screen
             name="profile/reviews"
             options={{ animation: "slide_from_right" }}
           />

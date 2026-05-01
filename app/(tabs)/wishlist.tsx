@@ -8,9 +8,10 @@ import {
   useRemoveFromWishlistMutation,
 } from "@/networking/endpoints/wishlist.api";
 import { TColors } from "@/types/theme";
+import { Tour } from "@/types/tour";
 import { useTheme } from "@react-navigation/native";
 import { useRouter } from "expo-router";
-import React, { useCallback } from "react";
+import React, { useCallback, useMemo } from "react";
 import {
   FlatList,
   RefreshControl,
@@ -20,6 +21,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Feather from "@expo/vector-icons/Feather";
 import { useAppSelector } from "@/hooks/hooks";
+import { useResponsive } from "@/hooks/useResponsive";
 
 export default function WishlistTab() {
   const { colors } = useTheme();
@@ -27,6 +29,7 @@ export default function WishlistTab() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isAuthenticated } = useAppSelector((s) => s.auth);
+  const r = useResponsive();
 
   const { data, isLoading, isFetching, refetch } = useGetWishlistQuery(undefined, {
     skip: !isAuthenticated,
@@ -41,6 +44,21 @@ export default function WishlistTab() {
     },
     [removeFromWishlist]
   );
+
+  // ── Responsive grid: pair tours into rows ──
+  const cols = r.gridColumns;
+  const cardW = r.cardWidth;
+  const pairedRows = useMemo(() => {
+    const rows: (typeof items[0] | null)[][] = [];
+    for (let i = 0; i < items.length; i += cols) {
+      const row: (typeof items[0] | null)[] = [];
+      for (let j = 0; j < cols; j++) {
+        row.push(items[i + j] ?? null);
+      }
+      rows.push(row);
+    }
+    return rows;
+  }, [items, cols]);
 
   if (!isAuthenticated) {
     return (
@@ -58,17 +76,17 @@ export default function WishlistTab() {
 
   return (
     <View style={[styles.screen, { backgroundColor: c.background }]}>
-      <View style={[styles.header, { paddingTop: insets.top + Spacing.sm }]}>
-        <AppText variant="h1">Wishlist</AppText>
+      <View style={[styles.header, { paddingTop: insets.top + Spacing.sm, paddingHorizontal: r.hPad }]}>
+        <AppText variant="h2">Wishlist</AppText>
         <AppText variant="caption" color="textSecondary">
           {items.length} saved {items.length === 1 ? "tour" : "tours"}
         </AppText>
       </View>
 
       {isLoading ? (
-        <View style={styles.grid}>
+        <View style={[styles.grid, { paddingHorizontal: r.hPad, gap: r.cardGap }]}>
           {[1, 2, 3, 4].map((i) => (
-            <SkeletonCard key={i} style={{ width: "100%" }} />
+            <SkeletonCard key={i} style={{ width: cardW }} />
           ))}
         </View>
       ) : items.length === 0 ? (
@@ -81,11 +99,9 @@ export default function WishlistTab() {
         />
       ) : (
         <FlatList
-          data={items}
-          keyExtractor={(item) => item.id}
-          numColumns={2}
-          columnWrapperStyle={styles.row}
-          contentContainerStyle={styles.list}
+          data={pairedRows}
+          keyExtractor={(_, i) => `row-${i}`}
+          contentContainerStyle={{ paddingHorizontal: r.hPad, paddingBottom: r.tabBarPadding }}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -94,13 +110,23 @@ export default function WishlistTab() {
               tintColor={c.primary}
             />
           }
-          renderItem={({ item }) => (
-            <TourCard
-              tour={item.tour}
-              width={undefined}
-              isWishlisted={true}
-              onWishlistToggle={() => handleRemove(item.tourId)}
-            />
+          ItemSeparatorComponent={() => <View style={{ height: r.cardGap }} />}
+          renderItem={({ item: row }) => (
+            <View style={[styles.row, { gap: r.cardGap }]}>
+              {row.map((wishItem, i) =>
+                wishItem ? (
+                  <TourCard
+                    key={wishItem.id}
+                    tour={wishItem.tour}
+                    width={cardW}
+                    isWishlisted={true}
+                    onWishlistToggle={() => handleRemove(wishItem.tourId)}
+                  />
+                ) : (
+                  <View key={`empty-${i}`} style={{ width: cardW }} />
+                )
+              )}
+            </View>
           )}
         />
       )}
@@ -111,19 +137,13 @@ export default function WishlistTab() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: {
-    paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.lg,
   },
-  list: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: 100,
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
   },
   row: {
-    gap: Spacing.md,
-    marginBottom: Spacing.md,
-  },
-  grid: {
-    paddingHorizontal: Spacing.lg,
-    gap: Spacing.md,
+    flexDirection: "row",
   },
 });

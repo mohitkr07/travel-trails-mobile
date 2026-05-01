@@ -52,6 +52,8 @@ export interface Tour {
   exclusions?: string[];
   medicalRequirements?: Record<string, any>;
   luggageLimit?: Record<string, any>;
+  seasonStart?: string;
+  seasonEnd?: string;
   operator?: TourOperator;
 }
 
@@ -103,14 +105,50 @@ export interface TourBatch {
   tourId: string;
   departureDate: string;
   returnDate: string;
+  startTime?: string;
+  endTime?: string;
+  departureTime?: string;
+  assemblyPoint?: string;
+  bookingCutoffHours?: number;
   availableSpots: number;
   totalSpots: number;
   bookedSpots: number;
+  totalCapacity?: number;
+  bookedCount?: number;
   priceOverride?: number;
   status: "AVAILABLE" | "SOLD_OUT" | "CANCELLED" | "EXPIRED";
   notes?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+// ─── Booking Mode ────────────────────────────────────────────
+
+export type BookingMode = "BATCH" | "SLOT" | "OPEN" | "PERMIT" | "ON_DEMAND";
+
+// ─── Payment ─────────────────────────────────────────────────
+
+export interface CreateBookingV2Dto {
+  listingId: string;
+  slotId?: string;
+  participants: number;
+  travelDate?: string;
+}
+
+export interface CreateBookingResponse {
+  id: string;
+  totalAmount: number;
+  currency: string;
+  razorpayOrderId: string;
+  razorpayKeyId: string;
+  paymentExpiresAt: string;
+  status: string;
+}
+
+export interface ConfirmPaymentDto {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
 }
 
 // ─── Discovery ───────────────────────────────────────────────
@@ -244,7 +282,7 @@ export interface Booking {
   operatorId?: string;
   totalAmount: number;
   currency: string;
-  status: "CREATED" | "CONFIRMED" | "CANCELLED" | "COMPLETED" | "REFUNDED";
+  status: "CREATED" | "INITIATED" | "CONFIRMED" | "CANCELLED" | "COMPLETED" | "REFUNDED" | "EXPIRED";
   paymentStatus: "PENDING" | "SUCCESS" | "FAILED" | "REFUNDED";
   createdAt: string;
   updatedAt: string;
@@ -273,6 +311,7 @@ export interface BookingItem {
     heroImageUrl?: string;
     priceFrom?: number;
     durationDays?: number;
+    whatsappNumber?: string;
   };
 }
 
